@@ -18,7 +18,7 @@ code { font: 8.8pt Menlo, monospace; } pre { font: 7.9pt/1.35 Menlo, monospace; 
 svg text { font-family: Helvetica, Arial, sans-serif; }
 </style></head><body>
 <h1>Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation</h1>
-<div class="by">Technical report · G1 keyframe loco-manipulation project · December 2026</div>
+<div class="by"><span style="font-size:12pt">Sirui Chen</span><br>Technical report · December 2026 · github.com/Ericcsr/Humanoid-0.5</div>
 
 <div class="abs"><b>Abstract</b>
 We let a general vision-language model control a simulated Unitree G1 humanoid with two grippers, without training anything. The model (Claude) sees the robot’s cameras and writes sparse whole-body <i>keyframes</i> every few seconds; a pretrained in-betweening model (MotionBricks) turns them into motion and a pretrained tracker (SuperMimic) executes it with balance. This chain produces good motion but places the hands several centimetres off, takes metre-long strides, and wobbles when both arms work. We describe what closes the gap: an end-effector displacement action space with feedback on the measured gripper pose, an arm controller that is hidden from the balance policy, closed-loop walking in stride-long segments, and a directly solved squat. In each reply the model also chooses between this hand interface and free full-body keyframes, so one agent both waves on request and tidies tables. Without the language model in the loop, a scripted policy completes 30 of 30 of three-table commands at normal height, 57 of 60 at a low table that needs a squat, and 58 of 60 of two-handed jobs on layouts not used for tuning. With the language model we have only a handful of single runs, at $0.13–0.18 per manipulation session; they show that the tasks are possible, not how often they succeed.
@@ -26,7 +26,7 @@ We let a general vision-language model control a simulated Unitree G1 humanoid w
 
 <h2>1&ensp;Introduction</h2>
 <p>Vision-language models can look at a scene and decide what should happen, but they answer in seconds while a humanoid must be balanced at 50&nbsp;Hz. Keyframes bridge the two rates. A keyframe says where the body should be in one or two seconds; everything in between is left to models that have learned how people move. The idea is attractive because nothing has to be trained for a new task, and because the same output format covers a wave, a walk and a reach.</p>
-<figure><img src="figures/demo.jpg">
+<figure><img src="figures/demo.jpg" style="width:92%;margin:0 auto">
 <figcaption><b>Figure 1.</b> Both interfaces on one robot. Top: waving, carrying a can to the second table, and celebrating with a cube in hand. Bottom: squatting at the low table, the head-camera view at that moment, and a two-handed grasp. Scripted policy.</figcaption></figure>
 <p>It works well for free motion. Manipulation is harder: a parallel gripper tolerates about 1.5&nbsp;cm of error across its fingers, while the tracker was trained to follow motion, not to hit points in space. This report documents a system that does both, which design choices mattered, and where it still fails. Our contributions are practical:</p>
 <ul>

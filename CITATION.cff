@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: If you use this project, please cite it as below.
+title: Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation
+type: software
+authors:
+  - given-names: Sirui
+    family-names: Chen
+date-released: "2026-12-31"
+license: MIT
+repository-code: https://github.com/Ericcsr/Humanoid-0.5

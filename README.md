@@ -90,7 +90,56 @@ No Claude calls unless stated. Runs are deterministic per seed; use seeds you ha
 - The scripted policy reads object positions from the simulator; only the Claude policy works from the cameras.
 - Claude takes 6–11 s per reply, so reactions to something unexpected are slow.
 
-## Third-party licences
+## Citation
 
-MotionBricks: code Apache 2.0, weights NVIDIA Open Model License. mjlab: Apache 2.0. SuperMimic-Reproduced: MIT.
-None of them is included here.
+```bibtex
+@techreport{chen2026keyframes,
+  title  = {Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation},
+  author = {Chen, Sirui},
+  year   = {2026},
+  url    = {https://github.com/Ericcsr/Humanoid-0.5}
+}
+```
+
+This project stands on the following work; please cite it as well if you use the corresponding part.
+
+```bibtex
+@article{wang2026motionbricks,
+  title   = {MotionBricks: Scalable Real-Time Motions with Modular Latent Generative Model and Smart Primitives},
+  author  = {Wang, Tingwu and Dionne, Olivier and De Ruyter, Michael and Minor, David and Rempe, Davis and Zhao, Kaifeng and Petrovich, Mathis and Yuan, Ye and Li, Chenran and Luo, Zhengyi and Robison, Brian and Blackwell, Xavier and Antoniazzi, Bernardo and Peng, Xue Bin and Zhu, Yuke and Yuen, Simon},
+  journal = {arXiv preprint arXiv:2604.24833},
+  year    = {2026}
+}
+@article{liao2026supermimic,
+  title   = {SuperMimic: Scaling Humanoid Whole-Body Control with One Differentiable World Model},
+  author  = {Liao, Qiayuan and Shao, Yiyang and Long, Junfeng and Zakka, Kevin and Horowitz, Roberto and Abbeel, Pieter and Sreenath, Koushil},
+  journal = {arXiv preprint arXiv:2610.28480},
+  year    = {2026}
+}
+@misc{liu2026supermimicreproduced,
+  title  = {SuperMimic-Reproduced},
+  author = {Liu, Yuxi},
+  year   = {2026},
+  url    = {https://github.com/CuboiLeo/SuperMimic-Reproduced}
+}
+@article{zakka2026mjlab,
+  title   = {mjlab: A Lightweight Framework for GPU-Accelerated Robot Learning},
+  author  = {Zakka, Kevin and Liao, Qiayuan and Yi, Brent and Le Lay, Louis and Sreenath, Koushil and Abbeel, Pieter},
+  journal = {arXiv preprint arXiv:2601.22074},
+  year    = {2026}
+}
+@inproceedings{todorov2012mujoco,
+  title     = {MuJoCo: A Physics Engine for Model-Based Control},
+  author    = {Todorov, Emanuel and Erez, Tom and Tassa, Yuval},
+  booktitle = {IEEE/RSJ International Conference on Intelligent Robots and Systems (IROS)},
+  year      = {2012}
+}
+```
+
+## Licence
+
+[MIT](LICENSE), © 2026 Sirui Chen. The policy network in `g1/tracker.py` is re-implemented from SuperMimic-Reproduced
+(MIT, © 2026 Yuxi Liu).
+
+The downloads in Setup are not included here and keep their own licences. MotionBricks: code Apache 2.0, weights NVIDIA Open
+Model License. mjlab: Apache 2.0. SuperMimic-Reproduced: MIT.
