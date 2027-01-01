@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation</title>
+<meta name="description" content="Claude looks through a humanoid's cameras and writes sparse keyframes; pretrained motion models and a small arm controller turn them into walking, squatting, waving and two-handed pick and place.">
+<meta property="og:title" content="Keyframes as an Action Space for Humanoid Loco-Manipulation">
+<meta property="og:image" content="https://ericcsr.github.io/Humanoid-0.5/media/method.jpg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation</h1>
+  <p class="by">Sirui Chen &middot; December 2026</p>
+  <nav>
+    <a href="report.pdf">Report (PDF)</a>
+    <a href="https://github.com/Ericcsr/Humanoid-0.5">Code</a>
+    <a href="#method">Method video</a>
+    <a href="#cite">Citation</a>
+  </nav>
+</header>
+
+<main>
+<figure class="wide">
+  <video controls muted loop autoplay playsinline preload="metadata" poster="media/cheer.jpg"><source src="media/cheer.mp4" type="video/mp4"></video>
+  <figcaption>Claude in the loop, one instruction. The first grasp misses; Claude notices in the next images and tries again.</figcaption>
+</figure>
+
+<section>
+  <h2>Abstract</h2>
+  <p>We let a general vision-language model control a simulated Unitree G1 humanoid with two grippers, without training anything. The model (Claude) sees the robot’s cameras and writes sparse whole-body <i>keyframes</i> every few seconds; a pretrained in-betweening model (MotionBricks) turns them into motion and a pretrained tracker (SuperMimic) executes it with balance. This chain produces good motion but places the hands several centimetres off, takes metre-long strides, and wobbles when both arms work. We describe what closes the gap: an end-effector displacement action space with feedback on the measured gripper pose, an arm controller that is hidden from the balance policy, closed-loop walking in stride-long segments, and a directly solved squat. In each reply the model also chooses between this hand interface and free full-body keyframes, so one agent both waves on request and tidies tables. Without the language model in the loop, a scripted policy completes 30 of 30 of three-table commands at normal height, 57 of 60 at a low table that needs a squat, and 58 of 60 of two-handed jobs on layouts not used for tuning. With the language model we have only a handful of single runs, at $0.13–0.27 per manipulation session; they show that the tasks are possible, not how often they succeed.</p>
+</section>
+
+<section id="method">
+  <h2>How it works</h2>
+  <figure class="wide">
+    <video controls playsinline preload="metadata" poster="media/method.jpg"><source src="media/method.mp4" type="video/mp4"></video>
+    <figcaption>The method in 100 seconds. There is no sound; the explanation is on screen.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Claude in the loop</h2>
+  <p>In every video below, Claude Sonnet 5.6 decides what to do from the robot’s own cameras. Its sentences are shown as it wrote them. These are single runs, recorded with the released code. All four succeeded, which shows what is possible and not how often it works.</p>
+  <div class="grid">
+    <figure>
+      <video controls muted playsinline preload="none" poster="media/two.jpg"><source src="media/two.mp4" type="video/mp4"></video>
+      <figcaption><b>Two hands at once.</b> Picks both cubes, searches for the disks, finds them on the other table. 120&nbsp;s, $0.13.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline preload="none" poster="media/place.jpg"><source src="media/place.mp4" type="video/mp4"></video>
+      <figcaption><b>Wave, then work.</b> Starts in the body interface, continues in the hand interface. 122&nbsp;s, $0.14.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline preload="none" poster="media/low.jpg"><source src="media/low.mp4" type="video/mp4"></video>
+      <figcaption><b>Low table.</b> Squats, checks the alignment several times, and places the can, which ends up lying on its side. 215&nbsp;s, $0.27.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline preload="none" poster="media/cheer.jpg"><source src="media/cheer.mp4" type="video/mp4"></video>
+      <figcaption><b>Celebrate with a can in hand.</b> Free motion between two manipulation phases. 161&nbsp;s, $0.19.</figcaption>
+    </figure>
+  </div>
+  <p class="note">Shown at three times the speed. The pictures were rendered afterwards from the recorded simulation, with brighter lighting than Claude saw.</p>
+</section>
+
+<section>
+  <h2>Results</h2>
+  <div class="stats">
+    <div><b>30/30</b>commands at normal tables</div>
+    <div><b>57/60</b>at the low table, from a squat</div>
+    <div><b>58/60</b>two-handed</div>
+    <div><b>0</b>falls in 60 runs</div>
+  </div>
+  <p>These numbers measure the controller: a scripted policy takes Claude’s place and knows where the objects are. Claude’s own success rate has not been measured.</p>
+  <figure class="wide"><img src="media/action_spaces.svg" alt="Bar chart of successful placements out of 20. Absolute joints: 0 without compensation, 3 with joint, 17 with task compensation. Relative joints: 4, 12, 13. Delta end-effector: 9, 19, 19.">
+  <figcaption>One-table pick and place with three ways to command the arm. Telling the hand how far to move works best. Lines are 95&nbsp;% intervals.</figcaption></figure>
+  <h3>Limits</h3>
+  <ul>
+    <li>Everything is simulated; gripper and body positions are read from the simulator without noise.</li>
+    <li>The robot cannot get up after a fall, and sideways steps still stop and go.</li>
+    <li>Stances and grasp heights are tuned for these tables and objects.</li>
+    <li>Claude needs 6–11 seconds per reply, so it cannot react while an object is slipping.</li>
+  </ul>
+</section>
+
+<section id="cite">
+  <h2>Citation</h2>
+<pre>@techreport{chen2026keyframes,
+  title  = {Keyframes as an Action Space for Language-Guided
+            Humanoid Loco-Manipulation},
+  author = {Chen, Sirui},
+  year   = {2026},
+  url    = {https://github.com/Ericcsr/Humanoid-0.5}
+}</pre>
+  <p>Built on <a href="https://arxiv.org/abs/2604.24833">MotionBricks</a>, <a href="https://arxiv.org/abs/2610.28480">SuperMimic</a> (in the <a href="https://github.com/CuboiLeo/SuperMimic-Reproduced">open reproduction</a>), <a href="https://github.com/mujocolab/mjlab">mjlab</a> and <a href="https://mujoco.org">MuJoCo</a>. Code under the MIT licence.</p>
+</section>
+</main>
+</body>
+</html>

@@ -7,7 +7,9 @@ claude_env.json
 .venv
 # outputs
 /results/
+/runs/
 /archive/
 __pycache__/
 .ruff_cache/
 .DS_Store
+MUJOCO_LOG.TXT

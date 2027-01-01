@@ -13,13 +13,37 @@ instruction ─► Claude (3 cameras + state) ─► keyframes ─► MotionBric
 One model does both text-to-motion ("wave, then squat twice") and manipulation ("put the red cube on the green disk"): in every
 reply Claude picks the **hands** interface (end-effector displacements) or the **body** interface (free full-body keyframes).
 
-- Technical report: [`report/report.pdf`](report/report.pdf)
-- Videos: [`media/`](media)
+**[Project page with videos](https://ericcsr.github.io/Humanoid-0.5/)** · [technical report](report/report.pdf) · [method video](docs/media/method.mp4)
+
+## Results
+
+Claude in the loop, working from the robot's own cameras (click for the video):
+
+| | |
+|---|---|
+| [![Two hands](docs/media/two.jpg)](docs/media/two.mp4)<br>"put the red cube on the green disk and the yellow cube on the pink disk" | [![Celebrate](docs/media/cheer.jpg)](docs/media/cheer.mp4)<br>"pick up the green can, lift it high and celebrate, then put it on the pink disk" |
+| [![Low table](docs/media/low.jpg)](docs/media/low.mp4)<br>"put the pink can on the purple disk" | [![Wave](docs/media/place.jpg)](docs/media/place.mp4)<br>"wave, then put the red cube on the green disk" |
+
+These are single runs; how often Claude succeeds has not been measured. The controller has been, with a scripted policy in
+Claude's place, on layouts not used for tuning:
+
+| Normal tables | Low table (squat) | Two hands | Falls |
+|---|---|---|---|
+| 30/30 commands | 57/60 | 58/60 | 0 in 60 runs |
+
+Telling the hand how far to move ("delta end-effector") is the best way to command the arm, and gripper feedback rescues
+absolute joint angles:
+
+![Successful placements per action space and compensation](docs/media/action_spaces.svg)
+
+What a keyframe is: for "wave", Claude wrote only the five coloured poses; the grey robot executes the motion in between.
+
+![Five keyframes and the resulting motion](docs/media/keyframes.jpg)
 
 ## Run
 
 ```sh
-.venv/bin/python loco_gui.py --policy claude          # cameras only, pick & place + free motion, $0.1–0.2 per session of a few commands
+.venv/bin/python loco_gui.py --policy claude          # cameras only, pick & place + free motion, $0.1–0.3 per instruction
 .venv/bin/python loco_gui.py                          # scripted policy: free, understands pick & place phrases only, uses simulator positions
 .venv/bin/python text2motion_gui.py                   # text-to-motion without tables
 ./run_viewer.sh                                       # the same in the MuJoCo viewer (macOS)
@@ -67,8 +91,9 @@ in `g1/text2motion.py` (Bedrock-style; change them if you use the Claude API dir
 | `g1/skills.py` | scripted pick & place policy and its command parser |
 | `g1/prompts.py` | every prompt |
 | `g1/gui.py`, `g1/locomanip_gui.py` | windows |
-| `bench/` | benchmarks (below); `tools/` traces single runs and exports the tracker policy |
+| `bench/` | benchmarks (below); `tools/` records and renders runs, makes the method video, traces single runs, exports the tracker policy |
 | `report/` | report source, data and figure script |
+| `docs/` | project page |
 | `archive/` | earlier experiments and old versions, kept for reference; not maintained, not in git |
 
 ## Benchmarks
@@ -80,6 +105,13 @@ No Claude calls unless stated. Runs are deterministic per seed; use seeds you ha
 .venv/bin/python -m bench.suite pick --space rel_joint --comp joint --seeds 900-909
 .venv/bin/python -m bench.commands 900 "pick up the pink can" "put it on the green disk"     # one run; VID=out.mp4 records it
 .venv/bin/python -m bench.route                                    # does Claude pick the right interface? 15 calls, ~$0.4
+```
+
+Videos like those on the project page are recorded as states first and rendered afterwards from any camera:
+
+```sh
+.venv/bin/python -m tools.record runs/wave claude 3 "wave, then put the red cube on the green disk"     # costs ~$0.15
+.venv/bin/python -m tools.render runs/wave wave.mp4 --speed 3 --instruction "wave, then put the red cube on the green disk"
 ```
 
 ## Known limits

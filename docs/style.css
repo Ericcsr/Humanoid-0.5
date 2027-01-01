@@ -1,0 +1,31 @@
+:root { --ink: #191919; --soft: #5c626d; --line: #dfe3ea; --bg: #fbfcfe; --card: #fff; --accent: #c85c32; --link: #1b66bd; }
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #ececec; --soft: #a5abb6; --line: #343942; --bg: #16181c; --card: #1e2126; --accent: #ec8a61; --link: #7db4f5; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+header, main { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+header { text-align: center; padding-top: 56px; }
+h1 { font-size: clamp(27px, 4.6vw, 42px); line-height: 1.18; margin: 0 auto 14px; max-width: 840px; text-wrap: balance; }
+h2 { font-size: 27px; margin: 56px 0 14px; }
+h3 { font-size: 20px; margin: 30px 0 8px; }
+p, ul { max-width: 760px; margin-left: auto; margin-right: auto; }
+h2, h3 { max-width: 760px; margin-left: auto; margin-right: auto; }
+a { color: var(--link); }
+.by { color: var(--soft); margin: 0 auto 20px; }
+nav { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 30px; }
+nav a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); text-decoration: none; }
+nav a:hover { border-color: var(--link); }
+figure { margin: 0; }
+figure.wide { margin: 18px 0 8px; }
+video, img { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid var(--line); background: #e8eef7; }
+video { aspect-ratio: 16 / 9; }
+img { background: #fff; padding: 14px; }
+figcaption, .note { font-size: 15px; line-height: 1.5; color: var(--soft); margin-top: 8px; }
+figcaption b { color: var(--ink); }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 26px 22px; margin: 22px 0 14px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 18px 0; }
+.stats div { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 14px 16px; font-size: 15px; color: var(--soft); }
+.stats b { display: block; font-size: 32px; line-height: 1.25; color: var(--accent); }
+pre { max-width: 760px; margin: 0 auto 16px; overflow-x: auto; padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: 14px/1.5 ui-monospace, Menlo, monospace; }
+main { padding-bottom: 80px; }
