@@ -1,0 +1,13 @@
+# settings of this machine
+claude_env.json
+.cc_min_settings.json
+# downloads (see README, Setup)
+/third_party
+/vendor
+.venv
+# outputs
+/results/
+/archive/
+__pycache__/
+.ruff_cache/
+.DS_Store

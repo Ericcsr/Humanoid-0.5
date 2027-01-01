@@ -1,0 +1,96 @@
+# G1 keyframe loco-manipulation
+
+Language in, whole-body motion out. Claude looks through the robot's cameras and writes sparse **keyframes**; a learned
+in-betweening model (NVIDIA MotionBricks) turns them into motion; a learned tracker (SuperMimic) keeps a simulated Unitree G1
+with two grippers balanced while an arm controller makes the hands land where they should.
+
+```
+instruction ─► Claude (3 cameras + state) ─► keyframes ─► MotionBricks ─► SuperMimic tracker ─► MuJoCo
+                 every few seconds              0.8–2.1 s     30 Hz            50 Hz               200 Hz
+                                                   └──► hand targets ─► arm controller (50 Hz) ──────┘
+```
+
+One model does both text-to-motion ("wave, then squat twice") and manipulation ("put the red cube on the green disk"): in every
+reply Claude picks the **hands** interface (end-effector displacements) or the **body** interface (free full-body keyframes).
+
+- Technical report: [`report/report.pdf`](report/report.pdf)
+- Videos: [`media/`](media)
+
+## Run
+
+```sh
+.venv/bin/python loco_gui.py --policy claude          # cameras only, pick & place + free motion, $0.1–0.2 per session of a few commands
+.venv/bin/python loco_gui.py                          # scripted policy: free, understands pick & place phrases only, uses simulator positions
+.venv/bin/python text2motion_gui.py                   # text-to-motion without tables
+./run_viewer.sh                                       # the same in the MuJoCo viewer (macOS)
+.venv/bin/python -m g1.locomanip --mode keyframe --action delta_eef --scene two --model sonnet-5.6 --task "..."   # no window, records results/*.mp4
+```
+
+Type into the window, for example: `put the red cube on the green disk and the yellow cube on the pink disk`,
+`put the blue cube on the orange disk` (squats at the low table), `wave, then bring the green can to table 1`.
+A new instruction interrupts the current one. `--seed N` changes the layout, `--walk-speed` the stride, `--model` the Claude model.
+
+## Setup
+
+Python 3.11, no GPU needed; one simulation takes ~2 GB of memory and runs in real time on an Apple-silicon laptop.
+
+```sh
+uv venv -p 3.11 .venv && uv pip install -p .venv -r requirements.txt
+mkdir -p third_party/ckpt
+
+# robot model
+git clone https://github.com/mujocolab/mjlab third_party/mjlab && git -C third_party/mjlab checkout 8bb2bc9
+
+# MotionBricks code + checkpoints (~2.2 GB, Git LFS)
+git clone https://github.com/NVlabs/GR00T-WholeBodyControl third_party/gr00t
+cd third_party/gr00t && git checkout 1e1ec4f && git lfs pull --include="motionbricks/out/**" --exclude="" && cd ../..
+
+# tracker: download the checkpoint from the release e8-boneseed-100k of github.com/CuboiLeo/SuperMimic-Reproduced, then
+.venv/bin/python -m tools.export_policy path/to/e8_boneseed_ckpt_0100000.pt
+```
+
+The Claude policy calls the [Claude Code](https://claude.com/claude-code) command line (`claude`), so it needs a working login.
+If yours needs extra environment variables, copy `claude_env.example.json` to `claude_env.json`. Model ids are in `MODELS`
+in `g1/text2motion.py` (Bedrock-style; change them if you use the Claude API directly).
+
+## Code
+
+| | |
+|---|---|
+| `g1/tracker.py` | SuperMimic policy and its MuJoCo training setup, on CPU |
+| `g1/inbetween.py` | MotionBricks: motion between two keyframes |
+| `g1/text2motion.py` | real-time loop: Claude calls, keyframe queue, blending, continuation while Claude thinks |
+| `g1/robot.py` | G1 with grippers and cameras, tables and objects, arm inverse kinematics and motor override |
+| `g1/action_space.py` | arm action spaces (abs_joint, rel_joint, delta_eef) × error compensation (none, joint, task) |
+| `g1/locomanip.py` | loco-manipulation: closed-loop walks, squats, carrying, what Claude sees |
+| `g1/body_interface.py` | free full-body keyframes and the hand-over to and from the hand interface |
+| `g1/skills.py` | scripted pick & place policy and its command parser |
+| `g1/prompts.py` | every prompt |
+| `g1/gui.py`, `g1/locomanip_gui.py` | windows |
+| `bench/` | benchmarks (below); `tools/` traces single runs and exports the tracker policy |
+| `report/` | report source, data and figure script |
+| `archive/` | earlier experiments and old versions, kept for reference; not maintained, not in git |
+
+## Benchmarks
+
+No Claude calls unless stated. Runs are deterministic per seed; use seeds you have not tuned on.
+
+```sh
+.venv/bin/python -m bench.suite regular --seeds 900-909 -j 5      # also: low, pair, dual, body, gait, walk
+.venv/bin/python -m bench.suite pick --space rel_joint --comp joint --seeds 900-909
+.venv/bin/python -m bench.commands 900 "pick up the pink can" "put it on the green disk"     # one run; VID=out.mp4 records it
+.venv/bin/python -m bench.route                                    # does Claude pick the right interface? 15 calls, ~$0.4
+```
+
+## Known limits
+
+- Getting up after a fall does not work in the table scene.
+- Walking is slow (0.3 m/s) and sideways steps still stop and go.
+- About 1 command in 20 fails at the low table, usually because the can slips or is knocked over.
+- The scripted policy reads object positions from the simulator; only the Claude policy works from the cameras.
+- Claude takes 6–11 s per reply, so reactions to something unexpected are slow.
+
+## Third-party licences
+
+MotionBricks: code Apache 2.0, weights NVIDIA Open Model License. mjlab: Apache 2.0. SuperMimic-Reproduced: MIT.
+None of them is included here.

@@ -1,0 +1,8 @@
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://your-gateway.example.com"
+  },
+  "binary": "",
+  "path": [],
+  "note": "All optional; copy to claude_env.json only if needed. env: extra environment variables for `claude`. binary: path of the executable. path: directories to add to PATH. Keep secrets out of this file."
+}
