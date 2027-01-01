@@ -1,17 +1,21 @@
-# G1 keyframe loco-manipulation
+# Humanoid-0.5
 
-Language in, whole-body motion out. Claude looks through the robot's cameras and writes sparse **keyframes**; a learned
-in-betweening model (NVIDIA MotionBricks) turns them into motion; a learned tracker (SuperMimic) keeps a simulated Unitree G1
-with two grippers balanced while an arm controller makes the hands land where they should.
+**Fluid agentic humanoid control needs a System 0.5.**
+
+A general agent (System 2) can decide what a humanoid should do, but answers in seconds. A motion tracker (System 0) keeps the
+body balanced 50 times a second, but only follows continuous, sensible motion. Humanoid-0.5 is the layer between them: it turns
+sparse **keyframes** into fluid motion and corrects hands, strides and squats from measurements. It sees no images, does not know
+the task, and is not trained.
 
 ```
-instruction ─► Claude (3 cameras + state) ─► keyframes ─► MotionBricks ─► SuperMimic tracker ─► MuJoCo
-                 every few seconds              0.8–2.1 s     30 Hz            50 Hz               200 Hz
-                                                   └──► hand targets ─► arm controller (50 Hz) ──────┘
+  System 2                       System 0.5                          System 0
+  Claude  ── keyframes ──►  MotionBricks in-betweening  ── motion ──►  SuperMimic tracker ──► Unitree G1 (MuJoCo)
+  cameras + state               ▲ strides, squats                      50 Hz                      ▲
+  6–11 s per reply  ── hands ─► controllers on measured state, 50 Hz ──────────── arm motors ─────┘
 ```
 
-One model does both text-to-motion ("wave, then squat twice") and manipulation ("put the red cube on the green disk"): in every
-reply Claude picks the **hands** interface (end-effector displacements) or the **body** interface (free full-body keyframes).
+In every reply Claude addresses System 0.5 in one of two ways: **hands** (displacements of the grippers, for anything that touches
+objects) or **body** (free full-body keyframes, to wave, dance or exercise).
 
 **[Project page with videos](https://ericcsr.github.io/Humanoid-0.5/)** · [technical report](report/report.pdf) · [method video](docs/media/method.mp4)
 
@@ -24,12 +28,16 @@ Claude in the loop, working from the robot's own cameras (click for the video):
 | [![Two hands](docs/media/two.jpg)](docs/media/two.mp4)<br>"put the red cube on the green disk and the yellow cube on the pink disk" | [![Celebrate](docs/media/cheer.jpg)](docs/media/cheer.mp4)<br>"pick up the green can, lift it high and celebrate, then put it on the pink disk" |
 | [![Low table](docs/media/low.jpg)](docs/media/low.mp4)<br>"put the pink can on the purple disk" | [![Wave](docs/media/place.jpg)](docs/media/place.mp4)<br>"wave, then put the red cube on the green disk" |
 
-These are single runs; how often Claude succeeds has not been measured. The controller has been, with a scripted policy in
-Claude's place, on layouts not used for tuning:
+These are single runs; how often Claude succeeds has not been measured. System 0.5 has been, with a scripted
+policy in Claude's place, on layouts not used for tuning:
 
-| Normal tables | Low table (squat) | Two hands | Falls |
+| | Normal tables | Low table (squat) | Two hands |
 |---|---|---|---|
-| 30/30 commands | 57/60 | 58/60 | 0 in 60 runs |
+| with System 0.5 | **30/30** commands | 57/60 | 58/60 |
+| interpolation instead of MotionBricks | 22/30, half the speed | – | – |
+| without: keyframes straight to the tracker | **1/30** | – | – |
+
+![The same command without and with System 0.5](docs/media/without.jpg)
 
 Telling the hand how far to move ("delta end-effector") is the best way to command the arm, and gripper feedback rescues
 absolute joint angles:
@@ -116,6 +124,7 @@ Videos like those on the project page are recorded as states first and rendered 
 
 ## Known limits
 
+- The robot stands still while Claude thinks and cannot react between two looks: System 0.5 does not replace a System 1.
 - Getting up after a fall does not work in the table scene.
 - Walking is slow (0.3 m/s) and sideways steps still stop and go.
 - About 1 command in 20 fails at the low table, usually because the can slips or is knocked over.
@@ -125,8 +134,8 @@ Videos like those on the project page are recorded as states first and rendered 
 ## Citation
 
 ```bibtex
-@techreport{chen2026keyframes,
-  title  = {Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation},
+@techreport{chen2026humanoid05,
+  title  = {Humanoid-0.5: Fluid Agentic Humanoid Control Needs a System 0.5},
   author = {Chen, Sirui},
   year   = {2026},
   url    = {https://github.com/Ericcsr/Humanoid-0.5}

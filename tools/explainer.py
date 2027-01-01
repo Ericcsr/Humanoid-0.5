@@ -1,6 +1,7 @@
 """Method explainer video from recorded runs (tools/record.py) and the report's data:
   python -m tools.explainer RUN_DIR OUT.mp4 [--still SCENE:SECONDS OUT.png]
-RUN_DIR needs the runs place, cheer (Claude) and gait_final, gait_onekf (bench.gait; the second with one keyframe per walk, development version)."""
+RUN_DIR needs the runs place, cheer (Claude), gait_final, gait_onekf (bench.gait) and with05, without05 (bench.commands 900); gait_onekf and
+without05 come from the development version, which still has the switches to turn parts of System 0.5 off."""
 
 import json
 import math
@@ -53,8 +54,8 @@ def title(img, n, s):
     text(img, (56, 36), s, 36, bold=True)
     if n:
         d = ImageDraw.Draw(img)
-        for i in range(6):
-            d.ellipse((W - 190 + 24 * i, 52, W - 180 + 24 * i, 62), fill=CORAL if i == n - 1 else (212, 216, 223))
+        for i in range(7):
+            d.ellipse((W - 214 + 24 * i, 52, W - 204 + 24 * i, 62), fill=CORAL if i == n - 1 else (212, 216, 223))
 
 
 def sub(img, s):
@@ -148,10 +149,15 @@ def s_title():
         k = ease(t / 0.8)
         img = panel(img, (56, 70, 660, 330), fill=(255, 255, 255, int(228 * k)))
         if k > 0.6:
-            text(img, (84, 94), "Keyframes as an action space", 38, bold=True)
-            text(img, (84, 146), "for language-guided humanoid loco-manipulation", 24)
+            text(img, (84, 94), "Humanoid-0.5", 46, bold=True)
+            text(img, (84, 146), "Fluid agentic humanoid control needs a System 0.5", 23)
             text(
-                img, (84, 200), "How a language model that answers every ten seconds moves a robot that must balance fifty times a second.", 22, GREY, width=540
+                img,
+                (84, 200),
+                "The missing layer between an agent that answers every ten seconds and a body that must balance fifty times a second.",
+                22,
+                GREY,
+                width=540,
             )
         yield img
 
@@ -160,18 +166,22 @@ def s_gap():
     for i in range(int(10.5 * FPS)):
         t = i / FPS
         img = canvas()
-        title(img, 1, "Two clocks that do not match")
+        title(img, 1, "Two layers that cannot talk to each other")
         d = ImageDraw.Draw(img)
-        x0, x1, span = 300, 1180, 20.0
+        x0, x1, span = 370, 1200, 20.0
         now = min(span, 2.6 * t)
         X = lambda s: x0 + (x1 - x0) * s / span
-        rows = ((190, "Claude", "one reply in 6–11 s", CORAL), (330, "Keyframes", "one pose per 1–2 s", BLUE), (470, "Balance", "50 actions per second", GREEN))
+        rows = (
+            (190, "System 2", "the agent: a reply in 6–11 s", CORAL),
+            (330, "Keyframes", "one pose per 1–2 s", GREEN),
+            (470, "System 0", "balance: 50 actions per second", BLUE),
+        )
         for y, a, b, c in rows:
             text(img, (70, y - 24), a, 27, bold=True)
             text(img, (70, y + 10), b, 19, GREY)
             d.line((x0, y, x1, y), fill=(222, 226, 232), width=3)
         for s in np.arange(0, now, 0.1):
-            d.line((X(s), 455, X(s), 485), fill=GREEN, width=2)
+            d.line((X(s), 455, X(s), 485), fill=BLUE, width=2)
         for a in (0.0, 9.5):
             if now > a:
                 d.rounded_rectangle((X(a), 168, max(X(a) + 2, X(min(now, a + 8.6))), 212), 8, fill=(247, 222, 210))
@@ -181,15 +191,15 @@ def s_gap():
                 for j in range(5):
                     s = a + 0.35 + 1.5 * j
                     if s < span:
-                        d.ellipse((X(s) - 9, 321, X(s) + 9, 339), fill=BLUE)
-                        arrow(d, (X(min(a, span)), 214), (X(s), 318), (170, 200, 240), 2, 9)
+                        d.ellipse((X(s) - 9, 321, X(s) + 9, 339), fill=GREEN)
+                        arrow(d, (X(min(a, span)), 214), (X(s), 318), (160, 215, 200), 2, 9)
         img = sub(
             img,
             pick(
                 t,
                 [
-                    (0, "Claude sees the scene and decides, but a reply takes many seconds. Balance cannot wait that long."),
-                    (4.8, "So Claude writes keyframes: sparse whole-body poses a second or two apart. Learned models fill in everything between them."),
+                    (0, "System 2 is an agent like Claude. It sees and decides, but a reply takes seconds. System 0 keeps the robot upright and cannot wait."),
+                    (4.8, "The agent can write sparse keyframes, a second or two apart. Something has to turn them into motion that System 0 can follow."),
                 ],
             ),
         )
@@ -197,48 +207,55 @@ def s_gap():
 
 
 def s_chain():
-    boxes = [
-        ("Claude", "sees 3 cameras + state\nwrites keyframes (JSON)", CORAL),
-        ("MotionBricks", "motion between keyframes\n30 frames per second", BLUE),
-        ("SuperMimic", "tracks the motion, balances\n50 actions per second", BLUE),
-        ("MuJoCo", "Unitree G1 with grippers\n200 steps per second", GREY),
-    ]
     says = [
-        (0, "Claude looks through the head and wrist cameras and replies with one to eight keyframes."),
-        (3.4, "MotionBricks, a pretrained model, adds footsteps, weight shifts and arm swing between them."),
-        (6.8, "SuperMimic, a pretrained tracking policy, follows that motion and keeps the robot upright."),
-        (10.2, "What we add is control, not training. Above all an arm controller, which puts the grippers where Claude asked."),
+        (0, "System 2: Claude looks through the head and wrist cameras and replies with one to eight keyframes."),
+        (3.6, "System 0: SuperMimic, a pretrained tracking policy, follows a continuous motion and keeps the robot upright."),
+        (7.2, "System 0.5 connects them. MotionBricks, also pretrained, adds footsteps, weight shifts and arm swing between keyframes."),
+        (11.2, "Our controllers correct hands, strides and squats from measurements. No images, no task knowledge, no training."),
     ]
-    for i in range(int(15 * FPS)):
+
+    def box(img, x, y, w, h, k, color, head, body, on):
+        fade = lambda c: tuple(int(250 + (v - 250) * k) for v in c)
+        ImageDraw.Draw(img).rounded_rectangle((x, y, x + w, y + h), 14, fill=(255, 255, 255), outline=fade(color), width=5 if on else 2)
+        text(img, (x + w / 2, y + 16), head, 25, fade(INK), True, center=True)
+        text(img, (x + w / 2, y + 55), body, 17, fade(GREY), center=True)
+
+    for i in range(int(16 * FPS)):
         t = i / FPS
         img = canvas()
-        title(img, 2, "The chain")
+        title(img, 2, "System 0.5")
         d = ImageDraw.Draw(img)
-        bw, bh, y = 258, 132, 190
-        for j, (a, b, c) in enumerate(boxes):
-            k = ease((t - 0.2 - 3.4 * min(j, 2) - (1.2 if j == 3 else 0)) / 0.6)
-            if k <= 0:
-                continue
-            x = 56 + j * 303
-            on = j == min(2, int(t / 3.4)) and t < 10.2
-            col = tuple(int(250 + (v - 250) * k) for v in c)
-            d.rounded_rectangle((x, y, x + bw, y + bh), 14, fill=(255, 255, 255), outline=col, width=5 if on else 2)
-            text(img, (x + bw / 2, y + 20), a, 27, tuple(int(250 + (v - 250) * k) for v in INK), True, center=True)
-            text(img, (x + bw / 2, y + 62), b, 17, tuple(int(250 + (v - 250) * k) for v in GREY), center=True)
-            if j:
-                arrow(d, (x - 43, y + bh / 2), (x - 4, y + bh / 2), (120, 126, 136), 3)
-        k = ease((t - 10.2) / 0.6)
-        if k > 0:
-            g = tuple(int(250 + (v - 250) * k) for v in GREEN)
-            d.rounded_rectangle((470, 400, 860, 500), 14, fill=(255, 255, 255), outline=g, width=5)
-            text(img, (665, 415), "Arm controller", 27, tuple(int(250 + (v - 250) * k) for v in INK), True, center=True)
-            text(img, (665, 456), "inverse kinematics + gripper feedback", 17, tuple(int(250 + (v - 250) * k) for v in GREY), center=True)
-            d.line([(185, 326), (185, 450), (456, 450)], fill=g, width=4)
-            arrow(d, (440, 450), (466, 450), g)
-            d.line([(864, 450), (1094, 450), (1094, 340)], fill=g, width=4)
-            arrow(d, (1094, 350), (1094, 326), g)
-            text(img, (202, 418), "hand displacements", 17, GREY)
-            text(img, (900, 418), "arm motors", 17, GREY)
+        show = lambda t0: ease((t - t0) / 0.6)
+        line = (120, 126, 136)
+        if show(7.2) > 0:
+            k = show(7.2)
+            d.rounded_rectangle(
+                (372, 132, 812, 512),
+                18,
+                fill=tuple(int(250 + (v - 250) * k) for v in (232, 248, 243)),
+                outline=tuple(int(250 + (v - 250) * k) for v in GREEN),
+                width=3,
+            )
+            text(img, (592, 146), "System 0.5", 28, GREEN, True, center=True)
+            box(img, 402, 196, 380, 112, k, GREEN, "MotionBricks", "keyframes → continuous motion, 30 Hz".replace("→", "to"), t < 11.2)
+            arrow(d, (306, 252), (396, 252), line, 3)
+            arrow(d, (788, 252), (868, 252), line, 3)
+            text(img, (318, 222), "poses", 17, GREY)
+        if show(0.2) > 0:
+            text(img, (186, 150), "System 2", 28, CORAL, True, center=True)
+            box(img, 66, 196, 240, 112, show(0.2), CORAL, "Claude", "3 cameras + state\na reply in 6–11 s", t < 3.6)
+        if show(3.6) > 0:
+            text(img, (1044, 150), "System 0", 28, BLUE, True, center=True)
+            box(img, 874, 196, 340, 112, show(3.6), BLUE, "SuperMimic", "tracks the motion and balances\n50 actions per second", 3.6 <= t < 7.2)
+        if show(11.2) > 0:
+            box(img, 402, 370, 380, 112, show(11.2), GREEN, "Hands, strides, squats", "corrected from measurements, 50 Hz", True)
+            arrow(d, (592, 366), (592, 314), GREEN)
+            d.line([(186, 310), (186, 426), (390, 426)], fill=GREEN, width=4)
+            arrow(d, (370, 426), (398, 426), GREEN)
+            d.line([(786, 426), (1044, 426), (1044, 326)], fill=GREEN, width=4)
+            arrow(d, (1044, 340), (1044, 312), GREEN)
+            text(img, (200, 394), "hand displacements", 17, GREY)
+            text(img, (838, 394), "arm motors, standing", 17, GREY)
         yield sub(img, pick(t, says))
 
 
@@ -264,8 +281,8 @@ def s_keyframes():
         q = int(np.searchsorted(r.t, max(t0, run_t)))
         r.set(q)
         img = Image.fromarray(clean(r, q, extra))
-        img = panel(img, (40, 24, 700, 92))
-        title(img, 3, "From keyframes to motion")
+        img = panel(img, (40, 24, 800, 92))
+        title(img, 4, "Sparse intent becomes continuous motion")
         img = sub(
             img,
             pick(
@@ -335,8 +352,8 @@ def s_hand():
         r.cam.lookat[:] = (c0[0] - 0.06, c0[1] + 0.03, c0[2] + 0.13)
         r.cam.azimuth, r.cam.elevation, r.cam.distance = 128 + 1.2 * t, -18, 1.15
         img = Image.fromarray(r.image(int(np.searchsorted(r.t, st)), extra, follow=False))
-        img = panel(img, (40, 24, 760, 92))
-        title(img, 4, "Hands move by displacement")
+        img = panel(img, (40, 24, 800, 92))
+        title(img, 5, "Errors close faster than the agent can")
         img = panel(img, (40, 112, 510, 206))
         d = ImageDraw.Draw(img)
         d.ellipse((60, 132, 76, 148), fill=BLUE)
@@ -369,7 +386,7 @@ def s_chart():
     for i in range(int(10 * FPS)):
         t = i / FPS
         img = canvas()
-        title(img, 4, "Does the choice matter? Pick and place, 20 layouts each")
+        title(img, 5, "How should the agent address the hands? 20 layouts each")
         d = ImageDraw.Draw(img)
         y0, y1 = 520, 190
         for v in (0, 10, 20):
@@ -434,7 +451,7 @@ def s_strides():
     for i in range(int(12 * FPS)):
         t = i / FPS
         img = canvas()
-        title(img, 5, "Small strides")
+        title(img, 6, "Small strides")
         for j, (r, (a, b, prints, xm, fr)) in enumerate(zip(runs, clips)):
             tt = t % ((b - a) / fr + 1.2)
             q = min(b, a + int(tt * fr))
@@ -494,7 +511,7 @@ def s_two():
         iface, a, b, js, s = parts[min(2, int(t / each))]
         u = (t % each) / each
         img = canvas()
-        title(img, 6, "One model chooses between two interfaces")
+        title(img, 7, "One agent, two ways to address System 0.5")
         r.cam.azimuth, r.cam.elevation, r.cam.distance = 165 if b < 140 else 215, -16, 2.8
         img.paste(Image.fromarray(r.image(at(r, a + (b - a) * u))), (540, 104))
         d = ImageDraw.Draw(img)
@@ -516,26 +533,58 @@ def s_two():
         yield sub(img, s)
 
 
+def s_without():
+    """The same command with System 0.5 and with the keyframes interpolated straight into the tracker."""
+    runs = [Run(RUNS + "/" + n, 630, 470) for n in ("without05", "with05")]
+    end = runs[1].t[-1]
+    speed = 3.0
+    for i in range(int(13 * FPS)):
+        t = i / FPS
+        st = min(end - 0.05, speed * t)
+        img = canvas()
+        title(img, 3, "The same command, without and with it")
+        for j, r in enumerate(runs):
+            q = at(r, st)
+            r.cam.lookat[:] = (0.62, 0.55, 0.62)
+            r.cam.azimuth, r.cam.elevation, r.cam.distance = 212, -20, 3.5
+            x = 10 + j * 630
+            img.paste(Image.fromarray(r.image(q, follow=False)), (x, 104))
+            img = panel(img, (x + 16, 118, x + 16 + (290 if j == 0 else 248), 160))
+            text(img, (x + 32, 126), "without System 0.5" if j == 0 else "with System 0.5", 22, bold=True)
+            img = panel(img, (x + 530, 530, x + 616, 562))
+            text(img, (x + 544, 535), f"{st:.0f} s", 19, GREY)
+        yield sub(
+            img,
+            pick(
+                t,
+                [
+                    (0, "“put the red cube on the green disk”, scripted policy. Left: keyframes are interpolated and sent straight to the tracker."),
+                    (6.5, "Left: the arm sags beside the cube and never reaches it. Over 10 layouts: 1 of 30 commands without System 0.5, 30 of 30 with it."),
+                ],
+            ),
+        )
+
+
 def s_end():
     rows = [("30/30", "commands at normal tables"), ("57/60", "at the low table, from a squat"), ("58/60", "two-handed"), ("0", "falls in 60 runs")]
     for i in range(int(7 * FPS)):
         t = i / FPS
         img = canvas()
-        text(img, (W / 2, 70), "What it can do so far", 38, bold=True, center=True)
+        text(img, (W / 2, 70), "Humanoid-0.5: what it can do so far", 38, bold=True, center=True)
         for j, (a, b) in enumerate(rows):
             if t > 0.3 + 0.35 * j:
                 x = 185 + 303 * j
                 text(img, (x, 190), a, 62, CORAL, True, center=True)
                 text(img, (x, 272), b, 20, GREY, center=True)
         if t > 1.8:
-            text(img, (W / 2, 370), "Measured in simulation with a scripted policy on layouts not used for tuning.", 24, center=True)
-            text(img, (W / 2, 408), "With Claude in the loop there are only single runs so far; its success rate is not measured.", 24, center=True)
+            text(img, (W / 2, 370), "Simulated, with a scripted policy, on layouts not used for tuning. Without System 0.5: 1/30.", 24, center=True)
+            text(img, (W / 2, 408), "With Claude there are only single runs so far, and the robot still pauses while Claude thinks.", 24, center=True)
         if t > 2.6:
             text(img, (W / 2, 520), "github.com/Ericcsr/Humanoid-0.5", 30, BLUE, True, center=True)
         yield img
 
 
-SCENES = [s_title, s_gap, s_chain, s_keyframes, s_hand, s_chart, s_strides, s_two, s_end]
+SCENES = [s_title, s_gap, s_chain, s_without, s_keyframes, s_hand, s_chart, s_strides, s_two, s_end]
 
 
 def render(job):

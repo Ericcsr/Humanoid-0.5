@@ -97,6 +97,13 @@ def gait():
             )
 
 
+def system05():
+    print("SYSTEM 0.5  variant, commands done, runs with a fall, mean seconds")
+    for v, r in load("system05").items():
+        ok = [o for x in r for o in x["ok"]]
+        print(f"  {v:15s} {sum(ok)}/{len(ok)}", f"{sum(x['fell'] for x in r)}/{len(r)}", round(float(np.mean([x["t"] for x in r]))))
+
+
 def commands():
     print("COMMANDS  set, done, falls, mean seconds")
     for name in ("regular", "low", "pair", "body"):
@@ -111,3 +118,4 @@ if __name__ == "__main__":
     upper_body()
     gait()
     commands()
+    system05()

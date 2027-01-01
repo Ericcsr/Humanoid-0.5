@@ -1,1 +1,1 @@
-One JSON object per run. `pick`, `dual`, `gait`: ablations (`variant`), seeds 900-919, 30-39, 20-29. `commands_*`: final code, seeds from 900.
+One JSON object per run. `pick`, `dual`, `gait`: ablations (`variant`), seeds 900-919, 30-39, 20-29. `system05`: normal-table commands with parts of System 0.5 removed, seeds 900-909 (`full` = `commands_regular`). `commands_*`: final code, seeds from 900.

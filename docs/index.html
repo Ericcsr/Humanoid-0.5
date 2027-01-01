@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation</title>
-<meta name="description" content="Claude looks through a humanoid's cameras and writes sparse keyframes; pretrained motion models and a small arm controller turn them into walking, squatting, waving and two-handed pick and place.">
-<meta property="og:title" content="Keyframes as an Action Space for Humanoid Loco-Manipulation">
+<title>Humanoid-0.5: Fluid Agentic Humanoid Control Needs a System 0.5</title>
+<meta name="description" content="A small layer between a general agent and a balance controller turns sparse keyframes into fluid humanoid motion: walking, squatting, waving and two-handed pick and place, with nothing trained.">
+<meta property="og:title" content="Humanoid-0.5: Fluid Agentic Humanoid Control Needs a System 0.5">
 <meta property="og:image" content="https://ericcsr.github.io/Humanoid-0.5/media/method.jpg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation</h1>
+  <h1>Humanoid-0.5</h1>
+  <p class="tag">Fluid agentic humanoid control needs a System&nbsp;0.5</p>
   <p class="by">Sirui Chen &middot; December 2026</p>
   <nav>
     <a href="report.pdf">Report (PDF)</a>
@@ -29,14 +30,28 @@
 
 <section>
   <h2>Abstract</h2>
-  <p>We let a general vision-language model control a simulated Unitree G1 humanoid with two grippers, without training anything. The model (Claude) sees the robot’s cameras and writes sparse whole-body <i>keyframes</i> every few seconds; a pretrained in-betweening model (MotionBricks) turns them into motion and a pretrained tracker (SuperMimic) executes it with balance. This chain produces good motion but places the hands several centimetres off, takes metre-long strides, and wobbles when both arms work. We describe what closes the gap: an end-effector displacement action space with feedback on the measured gripper pose, an arm controller that is hidden from the balance policy, closed-loop walking in stride-long segments, and a directly solved squat. In each reply the model also chooses between this hand interface and free full-body keyframes, so one agent both waves on request and tidies tables. Without the language model in the loop, a scripted policy completes 30 of 30 of three-table commands at normal height, 57 of 60 at a low table that needs a squat, and 58 of 60 of two-handed jobs on layouts not used for tuning. With the language model we have only a handful of single runs, at $0.13–0.27 per manipulation session; they show that the tasks are possible, not how often they succeed.</p>
+  <p>A general agent such as Claude can look at a scene and decide what a humanoid should do, but it answers in seconds. A motion tracker keeps the humanoid balanced at 50&nbsp;Hz, but only if it is handed continuous, sensible motion. Layered controllers usually bridge the two with System&nbsp;1, a fast visuomotor policy trained on robot data. We argue that fluid agentic control first needs something smaller: a <i>System&nbsp;0.5</i> between the agent (System&nbsp;2) and the tracker (System&nbsp;0). It sees no images and knows no task. It turns sparse keyframes into continuous motion and corrects the physical errors that the agent is too slow to correct. Ours combines a pretrained in-betweening model with controllers for hands, strides and squats; we train nothing. On a simulated Unitree G1 with two grippers, a scripted policy completes 30 of 30 pick-and-place commands with System&nbsp;0.5 and 1 of 30 when its keyframes go straight to the tracker. It also completes 57 of 60 commands at a low table and 58 of 60 two-handed ones. With Claude in the loop, one agent waves, squats, carries and tidies tables; we have only a handful of single runs, at $0.13–0.27 each, and the robot still pauses while Claude thinks.</p>
+</section>
+
+<section>
+  <h2>The missing layer</h2>
+  <div class="layers">
+    <div class="s2"><b>System 2</b><i>decides</i>A general agent (Claude). Sees the cameras, writes a few keyframes, needs 6–11&nbsp;seconds per reply.</div>
+    <div class="s05"><b>System 0.5</b><i>makes it fluid</i>Turns keyframes into continuous motion and corrects hands, strides and squats from measurements. Sees no images, does not know the task, and nothing was trained for it.</div>
+    <div class="s0"><b>System 0</b><i>balances</i>A pretrained motion tracker (SuperMimic). Acts 50&nbsp;times per second and follows whatever motion it is given.</div>
+  </div>
+  <p>System&nbsp;1, the fast visuomotor policy that other stacks train on robot data, is left out on purpose. System&nbsp;0.5 does not replace it: the robot still pauses while the agent thinks, and it cannot react to a slipping object between two looks.</p>
+  <figure class="wide">
+    <video controls muted loop playsinline preload="metadata" poster="media/without.jpg" style="aspect-ratio:1260/470"><source src="media/without.mp4" type="video/mp4"></video>
+    <figcaption>The same command and the same scripted policy, three times the speed. Left: the keyframes are interpolated and sent straight to System&nbsp;0. The arm sags beside the cube and never reaches it. Over 10 layouts, 1 of 30 commands succeed this way, and 30 of 30 with System&nbsp;0.5. Most of the difference comes from the controllers: with interpolation in place of MotionBricks only, 22 of 30 still succeed, at half the speed.</figcaption>
+  </figure>
 </section>
 
 <section id="method">
   <h2>How it works</h2>
   <figure class="wide">
     <video controls playsinline preload="metadata" poster="media/method.jpg"><source src="media/method.mp4" type="video/mp4"></video>
-    <figcaption>The method in 100 seconds. There is no sound; the explanation is on screen.</figcaption>
+    <figcaption>The method in two minutes. There is no sound; the explanation is on screen.</figcaption>
   </figure>
 </section>
 
@@ -70,11 +85,11 @@
     <div><b>30/30</b>commands at normal tables</div>
     <div><b>57/60</b>at the low table, from a squat</div>
     <div><b>58/60</b>two-handed</div>
-    <div><b>0</b>falls in 60 runs</div>
+    <div><b>1/30</b>at normal tables without System&nbsp;0.5</div>
   </div>
-  <p>These numbers measure the controller: a scripted policy takes Claude’s place and knows where the objects are. Claude’s own success rate has not been measured.</p>
+  <p>These numbers measure System&nbsp;0.5: a scripted policy takes Claude’s place and knows where the objects are. Claude’s own success rate has not been measured. No run with System&nbsp;0.5 ended in a fall.</p>
   <figure class="wide"><img src="media/action_spaces.svg" alt="Bar chart of successful placements out of 20. Absolute joints: 0 without compensation, 3 with joint, 17 with task compensation. Relative joints: 4, 12, 13. Delta end-effector: 9, 19, 19.">
-  <figcaption>One-table pick and place with three ways to command the arm. Telling the hand how far to move works best. Lines are 95&nbsp;% intervals.</figcaption></figure>
+  <figcaption>One-table pick and place with three ways for the agent to address System&nbsp;0.5. Telling the hand how far to move works best. Lines are 95&nbsp;% intervals.</figcaption></figure>
   <h3>Limits</h3>
   <ul>
     <li>Everything is simulated; gripper and body positions are read from the simulator without noise.</li>
@@ -86,9 +101,9 @@
 
 <section id="cite">
   <h2>Citation</h2>
-<pre>@techreport{chen2026keyframes,
-  title  = {Keyframes as an Action Space for Language-Guided
-            Humanoid Loco-Manipulation},
+<pre>@techreport{chen2026humanoid05,
+  title  = {Humanoid-0.5: Fluid Agentic Humanoid Control
+            Needs a System 0.5},
   author = {Chen, Sirui},
   year   = {2026},
   url    = {https://github.com/Ericcsr/Humanoid-0.5}

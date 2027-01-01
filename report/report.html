@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation</title>
+<html lang="en"><head><meta charset="utf-8"><title>Humanoid-0.5: Fluid Agentic Humanoid Control Needs a System 0.5</title>
 <style>
 @page { size: Letter; margin: 25mm 27mm 23mm; @bottom-center { content: counter(page); font: 9pt "Times New Roman", serif; } }
 body { font: 10.5pt/1.36 "Times New Roman", Times, serif; color: #111; margin: 0; text-align: justify; hyphens: auto; }
@@ -17,44 +17,54 @@ code { font: 8.8pt Menlo, monospace; } pre { font: 7.9pt/1.35 Menlo, monospace; 
 .eq { text-align: center; margin: 5pt 0 8pt; } .refs p { font-size: 9.2pt; padding-left: 16pt; text-indent: -16pt; margin-bottom: 3pt; }
 svg text { font-family: Helvetica, Arial, sans-serif; }
 </style></head><body>
-<h1>Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation</h1>
+<h1>Humanoid-0.5: Fluid Agentic Humanoid<br>Control Needs a System&nbsp;0.5</h1>
 <div class="by"><span style="font-size:12pt">Sirui Chen</span><br>Technical report · December 2026 · github.com/Ericcsr/Humanoid-0.5</div>
 
 <div class="abs"><b>Abstract</b>
-We let a general vision-language model control a simulated Unitree G1 humanoid with two grippers, without training anything. The model (Claude) sees the robot’s cameras and writes sparse whole-body <i>keyframes</i> every few seconds; a pretrained in-betweening model (MotionBricks) turns them into motion and a pretrained tracker (SuperMimic) executes it with balance. This chain produces good motion but places the hands several centimetres off, takes metre-long strides, and wobbles when both arms work. We describe what closes the gap: an end-effector displacement action space with feedback on the measured gripper pose, an arm controller that is hidden from the balance policy, closed-loop walking in stride-long segments, and a directly solved squat. In each reply the model also chooses between this hand interface and free full-body keyframes, so one agent both waves on request and tidies tables. Without the language model in the loop, a scripted policy completes 30 of 30 of three-table commands at normal height, 57 of 60 at a low table that needs a squat, and 58 of 60 of two-handed jobs on layouts not used for tuning. With the language model we have only a handful of single runs, at $0.13–0.27 per manipulation session; they show that the tasks are possible, not how often they succeed.
+A general agent such as Claude can look at a scene and decide what a humanoid should do, but it answers in seconds. A motion tracker keeps the humanoid balanced at 50&nbsp;Hz, but only if it is handed continuous, sensible motion. Layered controllers usually bridge the two with System&nbsp;1, a fast visuomotor policy trained on robot data. We argue that fluid agentic control first needs something smaller: a <i>System&nbsp;0.5</i> between the agent (System&nbsp;2) and the tracker (System&nbsp;0). It sees no images and knows no task. It turns sparse keyframes into continuous motion and corrects the physical errors that the agent is too slow to correct. Ours combines a pretrained in-betweening model with controllers for hands, strides and squats; we train nothing. On a simulated Unitree G1 with two grippers, a scripted policy completes 30 of 30 pick-and-place commands with System&nbsp;0.5 and 1 of 30 when its keyframes go straight to the tracker. It also completes 57 of 60 commands at a low table and 58 of 60 two-handed ones. With Claude in the loop, one agent waves, squats, carries and tidies tables; we have only a handful of single runs, at $0.13–0.27 each, and the robot still pauses while Claude thinks.
 </div>
 
 <h2>1&ensp;Introduction</h2>
-<p>Vision-language models can look at a scene and decide what should happen, but they answer in seconds while a humanoid must be balanced at 50&nbsp;Hz. Keyframes bridge the two rates. A keyframe says where the body should be in one or two seconds; everything in between is left to models that have learned how people move. The idea is attractive because nothing has to be trained for a new task, and because the same output format covers a wave, a walk and a reach.</p>
+<p>Humanoid control is increasingly described in layers&nbsp;[8,&nbsp;9]. System&nbsp;2 reasons about scene and language, slowly. System&nbsp;1 is a fast visuomotor policy, trained on robot data, that turns images and the goals of System&nbsp;2 into motion. System&nbsp;0 keeps the body balanced. Two of these layers can now be had without training: general agents for System&nbsp;2, and pretrained motion trackers for System&nbsp;0. Connected directly they fail, because they speak at different rates and about different things. The agent names a pose every second or two and replies every ten seconds; the tracker wants a full-body reference fifty times a second and follows a bad one to the floor.</p>
+<p>The usual answer is to train System&nbsp;1. This report asks how much is needed before that, and finds that a much smaller layer goes a long way. We call it <i>System&nbsp;0.5</i>, because it sits just above balance and below perception:</p>
+<ul>
+<li>it turns <b>sparse intent into continuous motion</b>: keyframes become footsteps, weight shifts and arm swing;</li>
+<li>it closes <b>physical errors faster than the agent can</b>: sag, lean, stance and stride are corrected from measurements, without images;</li>
+<li>it <b>keeps each neighbour within what it can handle</b>: the agent thinks in displacements and poses, the tracker sees only motion like that it was trained on.</li>
+</ul>
 <figure><img src="figures/demo.jpg" style="width:92%;margin:0 auto">
 <figcaption><b>Figure 1.</b> Both interfaces on one robot. Top: waving, carrying a can to the second table, and celebrating with a cube in hand. Bottom: squatting at the low table, the head-camera view at that moment, and a two-handed grasp. Scripted policy.</figcaption></figure>
-<p>It works well for free motion. Manipulation is harder: a parallel gripper tolerates about 1.5&nbsp;cm of error across its fingers, while the tracker was trained to follow motion, not to hit points in space. This report documents a system that does both, which design choices mattered, and where it still fails. Our contributions are practical:</p>
+<p>By <i>fluid</i> we mean that a motion, once decided, runs without stops, jerks or oversized strides, and that the robot can pass from waving to grasping within one instruction. By <i>agentic</i> we mean that an off-the-shelf model decides every step from the robot’s cameras, with no task-specific training. Our contributions are practical:</p>
 <ul>
-<li>a comparison of three arm action spaces under three levels of error compensation, 20 layouts each (Section&nbsp;5.1);</li>
+<li>the System&nbsp;0.5 itself and a test of what happens without it (Section&nbsp;5.1);</li>
+<li>a comparison of three arm action spaces under three levels of error compensation, 20 layouts each (Section&nbsp;5.2);</li>
 <li>controllers that make an unmodified motion tracker usable for two-handed pick and place, small-step walking and squatting (Section&nbsp;3);</li>
 <li>an interface choice made by the language model itself in every reply, with the hand-over rules needed to switch safely (Section&nbsp;4).</li>
 </ul>
 
 
-<h2>2&ensp;System</h2>
+<h2>2&ensp;The layers</h2>
 <figure>
-<svg viewBox="0 0 640 176" width="100%" font-size="10.5">
+<svg viewBox="0 0 640 196" width="100%" font-size="10.5">
 <defs><marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#444"/></marker></defs>
-<g fill="#eef4fc" stroke="#257de0"><rect x="2" y="40" width="112" height="52" rx="5"/><rect x="176" y="40" width="112" height="52" rx="5"/><rect x="350" y="40" width="112" height="52" rx="5"/></g>
-<rect x="526" y="40" width="112" height="52" rx="5" fill="#f3f3f3" stroke="#777"/><rect x="263" y="118" width="199" height="40" rx="5" fill="#e6f8f4" stroke="#00b894"/>
-<g text-anchor="middle" fill="#191919"><g font-weight="bold"><text x="58" y="62">Claude</text><text x="232" y="62">MotionBricks</text><text x="406" y="62">SuperMimic</text><text x="582" y="62">MuJoCo</text><text x="362" y="135">Arm controller</text></g>
-<text x="58" y="78">every few seconds</text><text x="232" y="78">in-between, 30 Hz</text><text x="406" y="78">tracker, 50 Hz</text><text x="582" y="78">G1 + grippers, 200 Hz</text><text x="362" y="150">IK + tool feedback, 50 Hz</text>
-<g fill="#555" font-size="9.5"><text x="145" y="34">keyframes</text><text x="319" y="34">reference</text><text x="494" y="34">joint targets</text><text x="160" y="133">hand displacements</text><text x="510" y="133">arm motors</text><text x="320" y="12">3 camera images + state</text></g></g>
-<g fill="none" stroke="#444" stroke-width="1.2" marker-end="url(#a)"><path d="M114 66H174"/><path d="M288 66H348"/><path d="M462 66H524"/><path d="M90 92V138H261"/><path d="M462 138H582V94"/><path d="M582 40V18H58V38"/></g>
+<rect x="160" y="24" width="222" height="160" rx="8" fill="#eefaf7" stroke="#00a080" stroke-width="1.4"/>
+<g fill="#fff" stroke="#777"><rect x="2" y="56" width="112" height="52" rx="5" stroke="#c85c32"/><rect x="180" y="56" width="182" height="46" rx="5" stroke="#00a080"/><rect x="180" y="126" width="182" height="46" rx="5" stroke="#00a080"/><rect x="424" y="53" width="98" height="52" rx="5" stroke="#257de0"/><rect x="556" y="53" width="82" height="52" rx="5"/></g>
+<g text-anchor="middle" fill="#191919"><g font-weight="bold"><text x="58" y="78">Claude</text><text x="271" y="75">MotionBricks</text><text x="271" y="145">Hand, stride and squat control</text><text x="473" y="75">SuperMimic</text><text x="597" y="75">G1</text></g>
+<text x="58" y="94">a reply in 6–11 s</text><text x="271" y="91">in-betweening, 30 Hz</text><text x="271" y="161">measured feedback, 50 Hz</text><text x="473" y="91">tracker, 50 Hz</text><text x="597" y="91">MuJoCo</text>
+<g font-weight="bold" font-size="11.5"><text x="58" y="46" fill="#c85c32">System 2</text><text x="271" y="43" fill="#00806a">System 0.5</text><text x="473" y="43" fill="#257de0">System 0</text></g>
+<g fill="#555" font-size="9.5"><text x="137" y="74">poses</text><text x="402" y="71">motion</text><text x="134" y="164">hand moves</text><text x="470" y="144">arm motors, while standing</text><text x="320" y="11">3 camera images + state</text></g></g>
+<g fill="none" stroke="#444" stroke-width="1.2" marker-end="url(#a)"><path d="M114 79H178"/><path d="M362 79H422"/><path d="M522 79H554"/><path d="M58 108V149H178"/><path d="M362 149H597V107"/><path d="M271 126V104"/><path d="M618 53V17H22V54"/></g>
 </svg>
-<figcaption><b>Figure 2.</b> The chain. Blue: pretrained models, used unchanged. Green: our controller, which takes over the arm motors while the robot stands or squats. Our code also replaces single walks by stride-long segments before they reach MotionBricks.</figcaption></figure>
+<figcaption><b>Figure 2.</b> The layers. MotionBricks and SuperMimic are pretrained and used unchanged. The lower half of System&nbsp;0.5 is ours: it drives the arms while the robot stands or squats, cuts walks into strides before they reach MotionBricks, and computes squats itself.</figcaption></figure>
 
-<p><b>Policy.</b> Claude runs as a headless command-line session. Each call gets the instruction, a JSON state (pelvis pose, gripper poses, joint angles, holding flags, table contacts, last errors) and three images: head camera and both wrist cameras, with their poses and intrinsics so that pixels can be turned into positions on a table. The reply is compact JSON with one to eight keyframes, a sentence for the operator, and a short note to itself, its only memory between calls. In manipulation it is called again once the robot has settled; in free motion while a few seconds are still queued, so that motion does not stop.</p>
-<p><b>In-betweening.</b> MotionBricks&nbsp;[1] generates 0.8–2.1&nbsp;s of G1 motion from the last four frames to a target keyframe. It adds the footsteps, weight shifts and arm swing that the keyframe does not mention.</p>
-<p><b>Tracking.</b> We use an independent reproduction&nbsp;[3] of SuperMimic&nbsp;[2]. The policy sees ten past steps and ten future reference frames and outputs position targets for 29 joints. Comparable trackers exist&nbsp;[5,&nbsp;6]. We ported it from its training environment in mjlab&nbsp;[4] to plain MuJoCo on the CPU [7]. It has never seen grippers, tables or carried objects.</p>
+<p><b>System&nbsp;2: the agent.</b> Claude runs as a headless command-line session. Each call gets the instruction, a JSON state (pelvis pose, gripper poses, joint angles, holding flags, table contacts, last errors) and three images: head camera and both wrist cameras, with their poses and intrinsics so that pixels can be turned into positions on a table. The reply is compact JSON with one to eight keyframes, a sentence for the operator, and a short note to itself, its only memory between calls. In manipulation it is called again once the robot has settled; in free motion while a few seconds are still queued, so that motion does not stop.</p>
+<p><b>System&nbsp;0.5: motion and correction.</b> MotionBricks&nbsp;[1] generates 0.8–2.1&nbsp;s of G1 motion from the last four frames to a target keyframe. It adds the footsteps, weight shifts and arm swing that the keyframe does not mention. Around it we add controllers that use measurements but no images (Section&nbsp;3). This layer does not know what the task is. It does know where the tables are, to keep the body clear of them.</p>
+<p><b>System&nbsp;0: the tracker.</b> We use an independent reproduction&nbsp;[3] of SuperMimic&nbsp;[2]. The policy sees ten past steps and ten future reference frames and outputs position targets for 29 joints. Comparable trackers exist&nbsp;[5,&nbsp;6]. We ported it from its training environment in mjlab&nbsp;[4] to plain MuJoCo on the CPU [7]. It has never seen grippers, tables or carried objects.</p>
+<p><b>System&nbsp;1</b> is absent. Nothing in our stack maps images to motion at a high rate, and Section&nbsp;6 lists what that costs.</p>
 <p><b>Scene.</b> Two tables of 0.70&nbsp;m, one of 0.35&nbsp;m, cubes of 5&nbsp;cm, cans of 7&nbsp;cm, and coloured disks as targets. Layouts are random per seed.</p>
 
-<h2>3&ensp;Making the chain manipulate</h2>
+<h2>3&ensp;Inside System&nbsp;0.5</h2>
+<p>In-betweening alone gives good free motion. Manipulation is harder: a parallel gripper tolerates about 1.5&nbsp;cm of error across its fingers, while the tracker was trained to follow motion, not to hit points in space. Four controllers make up the difference.</p>
 <h3>3.1&ensp;Action space and error compensation</h3>
 <p>The arm part of a keyframe can be given in three ways: <i>absolute joint</i> angles, <i>relative joint</i> changes, or <i>delta end-effector</i>, a displacement of the tool centre point (TCP) in world axes. All three are resolved to the same quantity, the arm angles <i>q</i>* and the world TCP position <i>p</i>* that the keyframe means. For the displacement space</p>
 <div class="eq"><i>p</i>*<sub>1</sub> = <i>p</i><sub>measured</sub> + Δ<sub>1</sub>,&emsp;<i>p</i>*<sub>k+1</sub> = <i>p</i>*<sub>k</sub> + Δ<sub>k+1</sub> + (planned pelvis displacement),</div>
@@ -67,12 +77,12 @@ We let a general vision-language model control a simulated Unitree G1 humanoid w
 <p>When our controller moves the arms, the tracker sees arms that do not follow its reference and reacts with the torso. We therefore hide them: for joints under our control, the policy is told that they sit exactly on their reference, and that reference is moved halfway to the default pose. Half is a compromise, because the policy should still know that some mass has moved forward. We also let the fingers tilt freely more than 11&nbsp;cm above the table, which keeps the wrists off their stops, and we take arm motors over only while standing. During walks the arms belong to the tracker, which needs them for balance.</p>
 
 <h3>3.3&ensp;Walking in strides</h3>
-<p>Asked for one keyframe a metre away, MotionBricks covers the distance in a single 0.8–1.3&nbsp;m stride. We split a walk into segments that last one left-right stride (1.07&nbsp;s at 0.3&nbsp;m/s) and are passed without stopping. The keyframe between two segments shows the legs mid-stride (Section&nbsp;5.3 questions this detail). The tracker ignores standing position error, so each walk is closed-loop: it is planned slightly too long, measured, and followed by corrective steps until the pelvis is within 5&nbsp;cm. Carried objects are held close to the body at 0.88&nbsp;m.</p>
+<p>Asked for one keyframe a metre away, MotionBricks covers the distance in a single 0.8–1.3&nbsp;m stride. We split a walk into segments that last one left-right stride (1.07&nbsp;s at 0.3&nbsp;m/s) and are passed without stopping. The keyframe between two segments shows the legs mid-stride (Section&nbsp;5.4 questions this detail). The tracker ignores standing position error, so each walk is closed-loop: it is planned slightly too long, measured, and followed by corrective steps until the pelvis is within 5&nbsp;cm. Carried objects are held close to the body at 0.88&nbsp;m.</p>
 
 <h3>3.4&ensp;Squatting</h3>
 <p>For the low table the feet stay planted and we compute the legs directly with a Newton solver instead of asking MotionBricks. The decisive parameter is the centre of mass: with it 4&nbsp;cm in front of the ankles the tracker walks backwards by half a metre, with 12&nbsp;cm it stays. A commanded pelvis height of 0.40&nbsp;m settles at about 0.45&nbsp;m.</p>
 
-<h2>4&ensp;One agent, two interfaces</h2>
+<h2>4&ensp;One agent, two ways to address System&nbsp;0.5</h2>
 <p>End-effector control cannot wave, and free joint keyframes cannot grasp reliably. Instead of routing instructions with a classifier, we describe both interfaces in the prompt and let Claude name one in every reply:</p>
 <pre>{"say": "Waving first.", "interface": "body", "next": "hands", "frame": "robot",
  "kf": [{"dt": 1.2, "pos": [0,0,0.76],
@@ -88,43 +98,53 @@ We let a general vision-language model control a simulated Unitree G1 humanoid w
 </ul>
 
 <h2>5&ensp;Experiments</h2>
-<p>Unless stated otherwise, experiments use a <i>scripted</i> policy in place of Claude. It sends the same keyframes through the same interfaces, which isolates the controller, is free, and is deterministic per seed. In Section&nbsp;5.1 it sees object positions with 1&nbsp;cm Gaussian noise per look; elsewhere it reads them from the simulator. Seeds were not used for tuning; five of the ten walking seeds had served as a regression check before.</p>
+<p>Unless stated otherwise, experiments use a <i>scripted</i> policy in place of Claude. It sends the same keyframes through the same interfaces, which isolates the controller, is free, and is deterministic per seed. In Section&nbsp;5.2 it sees object positions with 1&nbsp;cm Gaussian noise per look; elsewhere it reads them from the simulator. Seeds were not used for tuning; five of the ten walking seeds had served as a regression check before.</p>
 
-<h3>5.1&ensp;Action spaces</h3>
+<h3>5.1&ensp;With and without System&nbsp;0.5</h3>
+<div class="tab"><div class="cap"><b>Table 1.</b> The three normal-table commands on the same 10 layouts, with parts of System&nbsp;0.5 removed. Scripted policy.</div>
+<table><tr><th></th><th>commands done</th><th>runs with a fall</th><th>time per layout, s</th></tr>
+<tr><td>full System&nbsp;0.5</td><td>30/30</td><td>0/10</td><td>107</td></tr>
+<tr class="r"><td>interpolation instead of MotionBricks</td><td>22/30</td><td>0/10</td><td>209</td></tr>
+<tr><td>MotionBricks without our controllers</td><td>0/30</td><td>7/10</td><td>975</td></tr>
+<tr><td>neither: keyframes straight to the tracker</td><td>1/30</td><td>5/10</td><td>876</td></tr></table></div>
+<p>Without the layer, keyframes are joined by smooth interpolation, each walk is one keyframe per straight leg, there are no corrective steps, and the arms exist only in the tracker’s reference. The policy completes 1 of 30 commands (Table&nbsp;1). Typically the arm sags to a point beside the object, the policy waits and retries, and in half of the runs the robot eventually falls. The scripted policy was written for the full system and insists on an accurate hand, which makes this baseline harsh; a more forgiving one-table policy without arm compensation still places 9 of 20 (Section&nbsp;5.2).</p>
+<p>The two halves do not contribute equally. Our controllers are indispensable: in-betweening without them completes nothing. Replacing MotionBricks by interpolation costs less than we expected. The tracker steps by itself when its reference glides, with short, calm steps (forward stride 11&nbsp;cm, torso sway 0.8°, against 21&nbsp;cm and 2.4°), but at 0.19 instead of 0.31&nbsp;m/s, and all eight failures are stances it never reached. Our stance controller was tuned with MotionBricks in place, so part of this gap may be tuning. What in-betweening adds to gestures and other free motion was not measured.</p>
+
+<h3>5.2&ensp;Action spaces</h3>
 <figure><img src="figures/action_spaces.svg"><figcaption><b>Figure 3.</b> One-table pick and place: cube grasped, carried and resting on the plate. 20 layouts per bar; lines are 95&nbsp;% Wilson intervals.</figcaption></figure>
 <p>The policy looks, acts, and looks again, with up to four grasp attempts. Figure&nbsp;3 shows two effects. The action space matters most: displacements of the hand succeed in 19 of 20 layouts where absolute joints with the same joint-level compensation succeed in 3. Compensation matters as well: without it, no space reaches half, because the arm sags by several centimetres.</p>
 <p>Task-space feedback rescues absolute joints (3 to 17 of 20), whose meaning depends on where the body should have been. It adds nothing measurable to displacements (19 of 20 with and without). Since those start from the measured hand, most of the lean and stance error cancels before the motion begins, and the next look removes the rest. We still use it as the default, because two-armed work and long holds give no such second look. Relative joints stay at 12–13 of 20 with either compensation: one Jacobian step is only accurate for small motions, which is probably why the hand needs about twice as many attempts (2.1–2.3 instead of 1.1–1.4 per layout). One of the 180 runs ended in a fall (absolute joints, joint compensation).</p>
 
-<h3>5.2&ensp;Two arms</h3>
-<div class="tab"><div class="cap"><b>Table 1.</b> Both arms reach, grasp, carry and place two objects (10 layouts, 20 objects). Means over runs; lower is better except for <i>placed</i>.</div>
+<h3>5.3&ensp;Two arms</h3>
+<div class="tab"><div class="cap"><b>Table 2.</b> Both arms reach, grasp, carry and place two objects (10 layouts, 20 objects). Means over runs; lower is better except for <i>placed</i>.</div>
 <table><tr><th></th><th>placed</th><th>torso speed<br>moving, °/s</th><th>torso speed<br>settled, °/s</th><th>wrist<br>angle, °</th><th>joint travel<br>per arm, °</th><th>hand error<br>cm</th></tr>
 <tr><td>final controller</td><td>20/20</td><td>1.10</td><td>0.59</td><td>20</td><td>136</td><td>0.48</td></tr>
 <tr class="r"><td>arms not hidden</td><td>19/20</td><td>1.93</td><td>1.19</td><td>25</td><td>170</td><td>0.99</td></tr>
 <tr><td>arms hidden completely</td><td>20/20</td><td>1.61</td><td>0.77</td><td>19</td><td>141</td><td>0.36</td></tr>
 <tr><td>policy told the executed arm action</td><td>0/20</td><td>7.67</td><td>6.35</td><td>32</td><td>357</td><td>41.8</td></tr>
 <tr><td>finger tilt always fixed</td><td>20/20</td><td>1.14</td><td>0.68</td><td>62</td><td>210</td><td>0.69</td></tr></table></div>
-<p>Hiding the arms from the balance policy nearly halves the torso motion compared with showing them as they are (Table&nbsp;1). Telling the policy which arm action was really executed sounds like the principled choice and is by far the worst, probably because the history then contains actions the policy would never have produced: the robot sways until the hands are 40&nbsp;cm off. Freeing the finger tilt does not calm the torso but cuts wrist deflection by two thirds and arm travel by a third, which is what makes the arms look relaxed. Success alone would have hidden these differences, since four of the five variants place nearly everything.</p>
+<p>Hiding the arms from the balance policy nearly halves the torso motion compared with showing them as they are (Table&nbsp;2). Telling the policy which arm action was really executed sounds like the principled choice and is by far the worst, probably because the history then contains actions the policy would never have produced: the robot sways until the hands are 40&nbsp;cm off. Freeing the finger tilt does not calm the torso but cuts wrist deflection by two thirds and arm travel by a third, which is what makes the arms look relaxed. Success alone would have hidden these differences, since four of the five variants place nearly everything.</p>
 
-<h3>5.3&ensp;Walking</h3>
-<p>Splitting walks is what shortens the strides: the longest forward stride drops from 114 to 38&nbsp;cm, and a carried object sways 2 instead of 8&nbsp;cm, at 40&nbsp;% of the speed (Table&nbsp;2). The mid-stride leg pose did not hold up. We had added it during development because it looked better on the seeds used then; on these ten, walks without it have equal or shorter longest strides and less stop-and-go forward and sideways. The released code still contains it, and removing it is the first thing we would test next.</p>
-<div class="tab"><div class="cap"><b>Table 2.</b> Carrying walks: 1.1&nbsp;m forward, 0.7&nbsp;m backward, 0.45&nbsp;m sideways (10 runs each). A stride is the displacement of one foot between two contacts; <i>longest</i> is averaged over runs. <i>Stop-and-go</i> is the share of the walk below 30&nbsp;% of its mean speed.</div>
+<h3>5.4&ensp;Walking</h3>
+<p>Splitting walks is what shortens the strides: the longest forward stride drops from 114 to 38&nbsp;cm, and a carried object sways 2 instead of 8&nbsp;cm, at 40&nbsp;% of the speed (Table&nbsp;3). The mid-stride leg pose did not hold up. We had added it during development because it looked better on the seeds used then; on these ten, walks without it have equal or shorter longest strides and less stop-and-go forward and sideways. The released code still contains it, and removing it is the first thing we would test next.</p>
+<div class="tab"><div class="cap"><b>Table 3.</b> Carrying walks: 1.1&nbsp;m forward, 0.7&nbsp;m backward, 0.45&nbsp;m sideways (10 runs each). A stride is the displacement of one foot between two contacts; <i>longest</i> is averaged over runs. <i>Stop-and-go</i> is the share of the walk below 30&nbsp;% of its mean speed.</div>
 <table><tr><th></th><th></th><th>speed<br>m/s</th><th>stride, mean<br>cm</th><th>longest stride<br>cm</th><th>stop-and-go<br>%</th><th>torso sway<br>°</th><th>hand sway<br>cm</th></tr>
 <tr><td>final controller</td><td>forward</td><td>0.31</td><td>21</td><td>38</td><td>8</td><td>2.4</td><td>1.9</td></tr><tr><td></td><td>backward</td><td>0.26</td><td>17</td><td>33</td><td>11</td><td>2.0</td><td>1.2</td></tr><tr><td></td><td>sideways</td><td>0.24</td><td>19</td><td>34</td><td>22</td><td>1.8</td><td>1.3</td></tr>
 <tr class="r"><td>one keyframe per walk</td><td>forward</td><td>0.79</td><td>38</td><td>114</td><td>4</td><td>6.9</td><td>8.2</td></tr><tr><td></td><td>backward</td><td>0.72</td><td>41</td><td>80</td><td>0</td><td>4.7</td><td>5.7</td></tr><tr><td></td><td>sideways</td><td>0.61</td><td>28</td><td>31</td><td>0</td><td>1.5</td><td>1.7</td></tr>
 <tr class="r"><td>no mid-stride leg pose</td><td>forward</td><td>0.30</td><td>19</td><td>33</td><td>0</td><td>1.7</td><td>2.2</td></tr><tr><td></td><td>backward</td><td>0.24</td><td>19</td><td>29</td><td>14</td><td>1.8</td><td>1.4</td></tr><tr><td></td><td>sideways</td><td>0.28</td><td>19</td><td>28</td><td>11</td><td>1.9</td><td>1.3</td></tr></table></div>
 
-<h3>5.4&ensp;Complete commands</h3>
-<div class="tab"><div class="cap"><b>Table 3.</b> Typed commands in the three-table scene with the final code, fresh layouts, scripted policy. A command counts only if every object ends where it was asked for.</div>
+<h3>5.5&ensp;Complete commands</h3>
+<div class="tab"><div class="cap"><b>Table 4.</b> Typed commands in the three-table scene with the final code, fresh layouts, scripted policy. A command counts only if every object ends where it was asked for.</div>
 <table><tr><th></th><th>layouts</th><th>commands done</th><th>falls</th><th>time per layout, s</th></tr>
 <tr><td>Normal tables, one hand (3 commands)</td><td>10</td><td>30/30</td><td>0</td><td>107</td></tr>
 <tr><td>Low table, squatting (4 commands)</td><td>15</td><td>57/60</td><td>0</td><td>168</td></tr>
 <tr><td>Two hands (4 commands)</td><td>15</td><td>58/60</td><td>0</td><td>141</td></tr>
 <tr><td>Free motion, then pick and place (5 kinds)</td><td>4 each</td><td>18/20</td><td>0</td><td>–</td></tr></table></div>
-<p>No run ended in a fall (Table&nbsp;3). All three low-table failures, and both failures after free motion, are the same event: the pink can slips from the hand or is knocked over at the low table. In the two-handed set one layout failed, where a cube missed its disk and the next command then failed too.</p>
+<p>No run ended in a fall (Table&nbsp;4). All three low-table failures, and both failures after free motion, are the same event: the pink can slips from the hand or is knocked over at the low table. In the two-handed set one layout failed, where a cube missed its disk and the next command then failed too.</p>
 
-<h3>5.5&ensp;Claude in the loop</h3>
-<p>Claude Sonnet 5.6 at low effort chose the expected interface for 15 of 15 test instructions (seven free motions, five manipulation tasks, two mixed ones, and one where either was fine). Table&nbsp;4 lists the full sessions we recorded in the three-table scene, using cameras only. They are single runs, most made while we were still fixing problems they revealed, so they show what is possible and not how often it works. Four more sessions were recorded with the released code for the project page (wave then place, two hands, low table, celebrate with a can in hand). All four succeeded, in 120–215&nbsp;s and for $0.13–0.27 each; in one of them Claude noticed a missed grasp in the next images and repeated it.</p>
-<div class="tab"><div class="cap"><b>Table 4.</b> Recorded sessions with Claude Sonnet 5.6, one run each.</div>
+<h3>5.6&ensp;Claude in the loop</h3>
+<p>Claude Sonnet 5.6 at low effort chose the expected interface for 15 of 15 test instructions (seven free motions, five manipulation tasks, two mixed ones, and one where either was fine). Table&nbsp;5 lists the full sessions we recorded in the three-table scene, using cameras only. They are single runs, most made while we were still fixing problems they revealed, so they show what is possible and not how often it works. Four more sessions were recorded with the released code for the project page (wave then place, two hands, low table, celebrate with a can in hand). All four succeeded, in 120–215&nbsp;s and for $0.13–0.27 each; in one of them Claude noticed a missed grasp in the next images and repeated it.</p>
+<div class="tab"><div class="cap"><b>Table 5.</b> Recorded sessions with Claude Sonnet 5.6, one run each.</div>
 <table class="l"><tr><th>Instructions</th><th>Result</th><th>Cost</th></tr>
 <tr><td>Two objects to two disks, both hands</td><td>both placed, 175 s</td><td>$0.14</td></tr>
 <tr><td>Wave, then pick up an object</td><td>done</td><td>$0.15</td></tr>
@@ -143,14 +163,15 @@ We let a general vision-language model control a simulated Unitree G1 humanoid w
 <li><b>Falls.</b> A get-up motion worked in neither of two scripted attempts in the table scene.</li>
 <li><b>Gait.</b> Sideways steps still stop and go, and the smoother upper body made walking slightly less fluent.</li>
 <li><b>Hand-tuned.</b> Stances, grasp heights and squat geometry are constants for these tables and objects, and are written in the prompt.</li>
-<li><b>Open-loop grasps.</b> Between two looks the robot cannot react to a slipping object.</li>
+<li><b>Fluid only within a reply.</b> The robot stands still while the agent thinks, and between two looks it cannot react to a slipping object. Closing that gap needs perception at a high rate, which is the job of a System&nbsp;1. System&nbsp;0.5 does not replace it.</li>
+<li><b>“Needs” is an argument from one system.</b> We show that our agent-to-tracker link fails without the layer and works with it, for one robot, one tracker and one kind of task. An end-to-end policy may learn the same function implicitly.</li>
 </ul>
 
 <h2>7&ensp;Conclusion</h2>
-<p>Sparse keyframes are a workable action space for a slow but capable vision-language model, provided that the last centimetres are closed elsewhere. In our experience the largest gains came from three decisions: let the policy speak in displacements of the thing it cares about, measured from what it last saw; correct errors where they are measured; and keep each learned component inside the conditions it knows, by hiding the arms from the balance policy, feeding the in-betweening model stride-sized requests, and leaving a loaded hand out of generated motion. The obvious next steps are a proper evaluation with the language model, and a faster reactive layer for grasping.</p>
+<p>A general agent and a pretrained tracker are not yet a humanoid controller. Between them belongs a layer that speaks both languages, and it can be small: no images, no task knowledge, no training. In our experience three decisions made it work. Let the agent speak in displacements of the thing it cares about, measured from what it last saw. Correct errors where they are measured. And keep each learned neighbour inside the conditions it knows, by hiding the arms from the tracker, feeding the in-betweening model stride-sized requests, and leaving a loaded hand out of generated motion. The next steps are to measure how often Claude succeeds, and to find out how much of System&nbsp;1 is still needed once System&nbsp;0.5 is in place.</p>
 
 <h2>Reproducing this report</h2>
-<p>The numbers of Sections 5.1–5.4 are in <code>report/data</code>; <code>report/make_figures.py</code> prints and plots them. Benchmarks run with <code>python -m bench.suite</code>. The ablation switches (Tables 1 and 2, all but the final controller) existed only in the development version and were removed from the released code, which reproduces the results of the development version exactly on 23 comparison runs.</p>
+<p>The numbers of Sections 5.1–5.5 are in <code>report/data</code>; <code>report/make_figures.py</code> prints and plots them. Benchmarks run with <code>python -m bench.suite</code>. The ablation switches (Tables 1 to 3, all but the final controller) existed only in the development version and were removed from the released code, which reproduces the results of the development version exactly on 23 comparison runs.</p>
 
 <h2>References</h2>
 <div class="refs">
@@ -161,4 +182,6 @@ We let a general vision-language model control a simulated Unitree G1 humanoid w
 <p>[5] Q. Liao, T. E. Truong, X. Huang, et al. BeyondMimic: From Motion Tracking to Versatile Humanoid Control via Guided Diffusion. arXiv:2508.08241, 2025.</p>
 <p>[6] Z. Luo, Y. Yuan, T. Wang, et al. SONIC: Supersizing Motion Tracking for Natural Humanoid Whole-Body Control. arXiv:2511.07820, 2025.</p>
 <p>[7] E. Todorov, T. Erez, Y. Tassa. MuJoCo: A Physics Engine for Model-Based Control. IROS, 2012.</p>
+<p>[8] Figure AI. Helix: A Vision-Language-Action Model for Generalist Humanoid Control. figure.ai/news/helix, February 2025.</p>
+<p>[9] Figure AI. Introducing Helix 02: Full-Body Autonomy. figure.ai/news/helix-02, January 2026.</p>
 </div></body></html>

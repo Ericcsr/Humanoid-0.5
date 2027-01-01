@@ -24,8 +24,16 @@ GAIT  variant, leg, n, means
   onekf   fwd   10 {'v': 0.79, 'stopgo%': 4.1, 'stride': 38.3, 'smax': 114.4, 'torso_deg': 6.89, 'hand_cm': 8.18} falls 0
   onekf   back  10 {'v': 0.72, 'stopgo%': 0.0, 'stride': 40.9, 'smax': 79.9, 'torso_deg': 4.67, 'hand_cm': 5.65} falls 0
   onekf   side  10 {'v': 0.61, 'stopgo%': 0.0, 'stride': 27.9, 'smax': 31.2, 'torso_deg': 1.45, 'hand_cm': 1.66} falls 0
+  interpolation fwd   10 {'v': 0.19, 'stopgo%': 6.7, 'stride': 11.3, 'smax': 26.1, 'torso_deg': 0.82, 'hand_cm': 1.01} falls 0
+  interpolation back  10 {'v': 0.27, 'stopgo%': 0.0, 'stride': 9.1, 'smax': 17.7, 'torso_deg': 0.65, 'hand_cm': 1.0} falls 0
+  interpolation side  10 {'v': 0.22, 'stopgo%': 5.8, 'stride': 13.8, 'smax': 19.8, 'torso_deg': 1.13, 'hand_cm': 0.99} falls 0
 COMMANDS  set, done, falls, mean seconds
   regular  30/30 0 107
   low      57/60 0 168
   pair     58/60 0 141
   body     18/20 0 65
+SYSTEM 0.5  variant, commands done, runs with a fall, mean seconds
+  full            30/30 0/10 107
+  interpolation   22/30 0/10 209
+  no_controllers  0/30 7/10 975
+  none            1/30 5/10 876

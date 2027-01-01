@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: If you use this project, please cite it as below.
-title: Keyframes as an Action Space for Language-Guided Humanoid Loco-Manipulation
+title: "Humanoid-0.5: Fluid Agentic Humanoid Control Needs a System 0.5"
 type: software
 authors:
   - given-names: Sirui
